@@ -3,8 +3,6 @@ from dataclasses import dataclass
 
 from dotenv import load_dotenv
 
-load_dotenv()
-
 
 @dataclass
 class Config:
@@ -18,6 +16,7 @@ class Config:
 
 
 def get_config() -> Config:
+    load_dotenv()
     return Config(
         spotify_client_id=os.environ["SPOTIFY_CLIENT_ID"],
         spotify_client_secret=os.environ["SPOTIFY_CLIENT_SECRET"],
