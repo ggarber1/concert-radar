@@ -13,6 +13,7 @@ def raw(event_id, attractions):
 def test_is_match_is_case_and_space_insensitive():
     assert matcher.is_match("Phoebe Bridgers", " phoebe bridgers ")
     assert not matcher.is_match("Phoebe Bridgers", "Julien Baker")
+    assert not matcher.is_match("Phoebe", "Phoebe Bridgers")  # no substring matching
 
 
 def test_filter_keeps_matching_events_and_sets_artist_name():
@@ -26,3 +27,6 @@ def test_filter_keeps_matching_events_and_sets_artist_name():
 
     assert [c.event_id for c in result] == ["a", "b"]
     assert all(c.artist_name == "phoebe bridgers" for c in result)
+    assert result[0].venue == "V"
+    assert result[0].city == "C"
+    assert result[0].event_date == "2026-07-04"
