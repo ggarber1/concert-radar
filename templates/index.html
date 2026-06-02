@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Concert Radar</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { margin-bottom: 0.2rem; }
+    .freshness { color: #666; font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .concert { border-bottom: 1px solid #eee; padding: 0.8rem 0; }
+    .date { font-weight: 600; }
+    .artist { font-size: 1.1rem; }
+    .venue { color: #444; }
+    a { color: #1db954; }
+    .empty { color: #888; font-style: italic; }
+  </style>
+</head>
+<body>
+  <h1>Concert Radar</h1>
+  {% if last_run %}
+    <div class="freshness">
+      Last updated {{ last_run.ran_at }} · {{ last_run.artist_count }} artists ·
+      {{ last_run.concert_count }} concerts{% if last_run.error_count %} ·
+      {{ last_run.error_count }} errors{% endif %}
+    </div>
+  {% else %}
+    <div class="freshness">No scrape has run yet.</div>
+  {% endif %}
+
+  {% if concerts %}
+    {% for c in concerts %}
+      <div class="concert">
+        <div class="date">{{ c.event_date }}</div>
+        <div class="artist">{{ c.artist_name }}</div>
+        <div class="venue">{{ c.venue }}{% if c.city %}, {{ c.city }}{% endif %}</div>
+        {% if c.ticket_url %}<a href="{{ c.ticket_url }}">Buy tickets</a>{% endif %}
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="empty">No upcoming concerts found yet.</p>
+  {% endif %}
+</body>
+</html>
