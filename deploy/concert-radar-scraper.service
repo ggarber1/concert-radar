@@ -1,0 +1,9 @@
+[Unit]
+Description=Concert Radar scraper (one run)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/pi/concert-radar
+ExecStart=/home/pi/concert-radar/.venv/bin/python scraper.py
