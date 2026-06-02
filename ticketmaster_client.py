@@ -25,28 +25,31 @@ def search_events(artist_name: str, latlong: str, radius: int, api_key: str,
 
 
 def _get_with_retry(params: dict, sleep: Callable[[float], None], attempts: int = 3):
-    last = None
+    resp = None
     for i in range(attempts):
         resp = requests.get(DISCOVERY_URL, params=params, timeout=15)
-        last = resp
         if resp.status_code == 429 or resp.status_code >= 500:
-            sleep(2 ** i)
+            if i < attempts - 1:  # only back off if another attempt remains
+                sleep(2 ** i)
             continue
         resp.raise_for_status()
         return resp
-    last.raise_for_status()
-    return last
+    resp.raise_for_status()
+    return resp
 
 
 def _parse_event(event: dict) -> RawEvent:
     embedded = event.get("_embedded", {})
-    venues = embedded.get("venues", [{}])
+    venues = embedded.get("venues", [])
     venue = venues[0] if venues else {}
     location = venue.get("location", {})
     attractions = [a["name"] for a in embedded.get("attractions", []) if "name" in a]
 
     def _float(value):
-        return float(value) if value is not None else None
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
 
     concert = Concert(
         event_id=event["id"],

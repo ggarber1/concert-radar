@@ -1,3 +1,5 @@
+import pytest
+import requests
 import responses
 
 import ticketmaster_client as tm
@@ -76,3 +78,37 @@ def test_search_events_retries_on_429_then_succeeds():
 
     assert result == []
     assert calls == [1]  # backed off once (2**0)
+
+
+@responses.activate
+def test_search_events_raises_after_exhausting_retries():
+    for _ in range(3):
+        responses.get(
+            "https://app.ticketmaster.com/discovery/v2/events.json",
+            json={"fault": "rate"},
+            status=429,
+        )
+    calls = []
+
+    with pytest.raises(requests.HTTPError):
+        tm.search_events("X", "39.7,-104.9", 50, "key", sleep=lambda s: calls.append(s))
+
+    assert calls == [1, 2]  # slept before attempts 2 and 3, NOT after the final attempt
+
+
+@responses.activate
+def test_search_events_retries_on_500_then_succeeds():
+    responses.get(
+        "https://app.ticketmaster.com/discovery/v2/events.json",
+        json={"error": "server"},
+        status=500,
+    )
+    responses.get(
+        "https://app.ticketmaster.com/discovery/v2/events.json",
+        json={},
+        status=200,
+    )
+
+    result = tm.search_events("X", "39.7,-104.9", 50, "key", sleep=lambda s: None)
+
+    assert result == []
