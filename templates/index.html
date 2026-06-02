@@ -34,7 +34,7 @@
         <div class="date">{{ c.event_date }}</div>
         <div class="artist">{{ c.artist_name }}</div>
         <div class="venue">{{ c.venue }}{% if c.city %}, {{ c.city }}{% endif %}</div>
-        {% if c.ticket_url %}<a href="{{ c.ticket_url }}">Buy tickets</a>{% endif %}
+        {% if c.ticket_url and c.ticket_url.startswith('http') %}<a href="{{ c.ticket_url }}" rel="noopener noreferrer">Buy tickets</a>{% endif %}
       </div>
     {% endfor %}
   {% else %}

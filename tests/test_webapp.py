@@ -34,6 +34,7 @@ def test_index_lists_upcoming_concerts(tmp_path):
     assert "Phoebe Bridgers" in body
     assert "Red Rocks" in body
     assert "https://tm/e1" in body
+    assert "2099-07-04" in body  # the concert's own event date
     assert "2026-05-31" in body  # last-run freshness shown
 
 
