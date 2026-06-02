@@ -63,7 +63,15 @@ def main():
         timeout=15,
     )
     resp.raise_for_status()
-    print("\nSPOTIFY_REFRESH_TOKEN=" + resp.json()["refresh_token"])
+    refresh_token = resp.json().get("refresh_token")
+    if not refresh_token:
+        print(
+            "\nNo refresh_token in the response. Spotify only returns one on the "
+            "first authorization. Remove this app from your Spotify account "
+            "(https://www.spotify.com/account/apps/) and run this again."
+        )
+        return
+    print("\nSPOTIFY_REFRESH_TOKEN=" + refresh_token)
 
 
 if __name__ == "__main__":
