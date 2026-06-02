@@ -1,0 +1,69 @@
+import db
+import scraper
+from config import Config
+from models import Artist, Concert, RawEvent
+
+
+def fake_config(db_path):
+    return Config(
+        spotify_client_id="cid", spotify_client_secret="secret",
+        spotify_refresh_token="refresh", ticketmaster_api_key="key",
+        home_latlong="39.7,-104.9", radius_miles=50, db_path=db_path,
+    )
+
+
+def raw(event_id, attraction):
+    concert = Concert(event_id=event_id, artist_name="", venue="V", city="C",
+                      event_date="2026-07-04", ticket_url="http://x",
+                      latitude=None, longitude=None)
+    return RawEvent(concert=concert, attraction_names=[attraction])
+
+
+def test_run_matches_and_persists_and_records_status(tmp_path, monkeypatch):
+    conn = db.connect(str(tmp_path / "t.db"))
+    db.init_db(conn)
+
+    monkeypatch.setattr(scraper.spotify_client, "get_access_token", lambda *a: "tok")
+    monkeypatch.setattr(scraper.spotify_client, "all_artists",
+                        lambda tok: [Artist("Phoebe Bridgers"), Artist("Julien Baker")])
+
+    def fake_search(name, latlong, radius, key, **kw):
+        if name == "Phoebe Bridgers":
+            return [raw("evt-pb", "Phoebe Bridgers")]
+        return [raw("evt-other", "Unrelated Band")]  # won't match Julien Baker
+
+    monkeypatch.setattr(scraper.ticketmaster_client, "search_events", fake_search)
+
+    scraper.run(conn, fake_config(str(tmp_path / "t.db")),
+                today="2026-05-31", sleep=lambda s: None)
+
+    rows = db.upcoming_concerts(conn, today="2026-05-31")
+    assert [r.event_id for r in rows] == ["evt-pb"]
+
+    last = db.get_last_run(conn)
+    assert last["artist_count"] == 2
+    assert last["concert_count"] == 1
+    assert last["error_count"] == 0
+
+
+def test_run_isolates_per_artist_errors(tmp_path, monkeypatch):
+    conn = db.connect(str(tmp_path / "t.db"))
+    db.init_db(conn)
+
+    monkeypatch.setattr(scraper.spotify_client, "get_access_token", lambda *a: "tok")
+    monkeypatch.setattr(scraper.spotify_client, "all_artists",
+                        lambda tok: [Artist("Boom"), Artist("Phoebe Bridgers")])
+
+    def fake_search(name, latlong, radius, key, **kw):
+        if name == "Boom":
+            raise RuntimeError("api down")
+        return [raw("evt-pb", "Phoebe Bridgers")]
+
+    monkeypatch.setattr(scraper.ticketmaster_client, "search_events", fake_search)
+
+    scraper.run(conn, fake_config(str(tmp_path / "t.db")),
+                today="2026-05-31", sleep=lambda s: None)
+
+    rows = db.upcoming_concerts(conn, today="2026-05-31")
+    assert [r.event_id for r in rows] == ["evt-pb"]  # good artist still saved
+    assert db.get_last_run(conn)["error_count"] == 1
