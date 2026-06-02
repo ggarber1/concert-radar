@@ -1,4 +1,5 @@
 import pytest
+import requests
 import responses
 
 import spotify_client
@@ -76,6 +77,25 @@ def test_all_artists_dedups_case_insensitively():
 
 
 @responses.activate
+def test_followed_artists_follows_cursor_to_second_page():
+    responses.get(
+        "https://api.spotify.com/v1/me/following",
+        json={"artists": {"items": [{"name": "boygenius"}],
+                          "next": "https://api.spotify.com/v1/me/following?after=xyz"}},
+        status=200,
+    )
+    responses.get(
+        "https://api.spotify.com/v1/me/following?after=xyz",
+        json={"artists": {"items": [{"name": "Big Thief"}], "next": None}},
+        status=200,
+    )
+
+    names = spotify_client.followed_artists("token")
+
+    assert names == {"boygenius", "Big Thief"}
+
+
+@responses.activate
 def test_get_access_token_raises_on_error():
     responses.post(
         "https://accounts.spotify.com/api/token",
@@ -83,5 +103,5 @@ def test_get_access_token_raises_on_error():
         status=400,
     )
 
-    with pytest.raises(Exception):
+    with pytest.raises(requests.exceptions.HTTPError):
         spotify_client.get_access_token("cid", "secret", "bad")

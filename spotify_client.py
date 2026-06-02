@@ -35,7 +35,9 @@ def liked_song_artists(access_token: str) -> Set[str]:
         for item in data.get("items", []):
             track = item.get("track") or {}
             for artist in track.get("artists", []):
-                names.add(artist["name"])
+                name = artist.get("name")
+                if name:
+                    names.add(name)
         url = data.get("next")
         params = None  # `next` already encodes offset
     return names
@@ -50,7 +52,9 @@ def followed_artists(access_token: str) -> Set[str]:
         resp.raise_for_status()
         block = resp.json().get("artists", {})
         for artist in block.get("items", []):
-            names.add(artist["name"])
+            name = artist.get("name")
+            if name:
+                names.add(name)
         url = block.get("next")
         params = None
     return names
