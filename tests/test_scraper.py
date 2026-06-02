@@ -35,7 +35,7 @@ def test_run_matches_and_persists_and_records_status(tmp_path, monkeypatch):
     monkeypatch.setattr(scraper.ticketmaster_client, "search_events", fake_search)
 
     scraper.run(conn, fake_config(str(tmp_path / "t.db")),
-                today="2026-05-31", sleep=lambda s: None)
+                ran_at="2026-05-31T12:00:00", sleep=lambda s: None)
 
     rows = db.upcoming_concerts(conn, today="2026-05-31")
     assert [r.event_id for r in rows] == ["evt-pb"]
@@ -62,8 +62,25 @@ def test_run_isolates_per_artist_errors(tmp_path, monkeypatch):
     monkeypatch.setattr(scraper.ticketmaster_client, "search_events", fake_search)
 
     scraper.run(conn, fake_config(str(tmp_path / "t.db")),
-                today="2026-05-31", sleep=lambda s: None)
+                ran_at="2026-05-31T12:00:00", sleep=lambda s: None)
 
     rows = db.upcoming_concerts(conn, today="2026-05-31")
     assert [r.event_id for r in rows] == ["evt-pb"]  # good artist still saved
     assert db.get_last_run(conn)["error_count"] == 1
+
+
+def test_run_with_no_artists_records_zeroes(tmp_path, monkeypatch):
+    conn = db.connect(str(tmp_path / "t.db"))
+    db.init_db(conn)
+
+    monkeypatch.setattr(scraper.spotify_client, "get_access_token", lambda *a: "tok")
+    monkeypatch.setattr(scraper.spotify_client, "all_artists", lambda tok: [])
+
+    scraper.run(conn, fake_config(str(tmp_path / "t.db")),
+                ran_at="2026-05-31T12:00:00", sleep=lambda s: None)
+
+    last = db.get_last_run(conn)
+    assert last["artist_count"] == 0
+    assert last["concert_count"] == 0
+    assert last["error_count"] == 0
+    assert db.upcoming_concerts(conn, today="2026-05-31") == []

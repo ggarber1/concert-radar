@@ -11,7 +11,7 @@ from config import Config, get_config
 THROTTLE_SECONDS = 0.25  # stay well under Ticketmaster's 5 req/sec
 
 
-def run(conn, config: Config, today: str, sleep: Callable[[float], None] = time.sleep) -> None:
+def run(conn, config: Config, ran_at: str, sleep: Callable[[float], None] = time.sleep) -> None:
     token = spotify_client.get_access_token(
         config.spotify_client_id, config.spotify_client_secret, config.spotify_refresh_token
     )
@@ -34,7 +34,7 @@ def run(conn, config: Config, today: str, sleep: Callable[[float], None] = time.
 
     db.record_run(
         conn,
-        ran_at=today + "T00:00:00",
+        ran_at=ran_at,
         artist_count=len(artists),
         concert_count=concert_count,
         error_count=error_count,
@@ -45,8 +45,8 @@ def main() -> None:
     config = get_config()
     conn = db.connect(config.db_path)
     db.init_db(conn)
-    today = datetime.date.today().isoformat()
-    run(conn, config, today=today)
+    ran_at = datetime.datetime.now().isoformat(timespec="seconds")
+    run(conn, config, ran_at=ran_at)
     print("[scraper] done")
 
 
