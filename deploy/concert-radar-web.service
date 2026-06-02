@@ -1,0 +1,12 @@
+[Unit]
+Description=Concert Radar web dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/home/pi/concert-radar
+ExecStart=/home/pi/concert-radar/.venv/bin/gunicorn --bind 0.0.0.0:8000 'webapp:create_app()'
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
