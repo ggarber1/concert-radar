@@ -46,3 +46,47 @@ def test_index_handles_empty_db(tmp_path):
 
     assert resp.status_code == 200
     assert "No upcoming concerts" in resp.get_data(as_text=True)
+
+
+def test_post_favorite_toggles_and_redirects(tmp_path):
+    db_path = str(tmp_path / "t.db")
+    seed(db_path)
+    app = webapp.create_app(cfg(db_path))
+    client = app.test_client()
+
+    resp = client.post("/favorite", data={"event_id": "e1", "redirect": "/"})
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith("/")
+
+    conn = db.connect(db_path)
+    assert db.favorite_event_ids(conn) == {"e1"}
+
+    client.post("/favorite", data={"event_id": "e1", "redirect": "/"})
+    assert db.favorite_event_ids(db.connect(db_path)) == set()
+
+
+def test_post_favorite_rejects_offsite_redirect(tmp_path):
+    db_path = str(tmp_path / "t.db")
+    seed(db_path)
+    app = webapp.create_app(cfg(db_path))
+
+    resp = app.test_client().post(
+        "/favorite", data={"event_id": "e1", "redirect": "https://evil.example/x"})
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith("/")  # fell back to "/"
+
+
+def test_favorites_filter_shows_only_favorited(tmp_path):
+    db_path = str(tmp_path / "t.db")
+    seed(db_path)
+    conn = db.connect(db_path)
+    db.upsert_concert(conn, Concert(
+        event_id="e2", artist_name="Julien Baker", venue="Sinclair", city="Cambridge",
+        event_date="2099-08-01", ticket_url="https://tm/e2", latitude=None, longitude=None))
+    db.toggle_favorite(conn, "e1")  # favorite only e1
+    app = webapp.create_app(cfg(db_path))
+
+    body = app.test_client().get("/?favorites=1").get_data(as_text=True)
+
+    assert "Phoebe Bridgers" in body       # favorited -> shown
+    assert "Julien Baker" not in body      # not favorited -> hidden
