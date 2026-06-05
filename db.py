@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS liked_songs (
     track_id    TEXT NOT NULL,
     artist_name TEXT NOT NULL,
     track_name  TEXT NOT NULL,
-    spotify_url TEXT,
+    spotify_url TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (track_id, artist_name)
 );
 
@@ -114,15 +114,15 @@ def replace_liked_songs(conn: sqlite3.Connection, liked_songs: List[LikedSong]) 
         for s in liked_songs
         for artist in s.artist_names
     ]
-    conn.execute("DELETE FROM liked_songs")
-    conn.executemany(
-        """
-        INSERT OR REPLACE INTO liked_songs (track_id, artist_name, track_name, spotify_url)
-        VALUES (?, ?, ?, ?)
-        """,
-        rows,
-    )
-    conn.commit()
+    with conn:
+        conn.execute("DELETE FROM liked_songs")
+        conn.executemany(
+            """
+            INSERT OR REPLACE INTO liked_songs (track_id, artist_name, track_name, spotify_url)
+            VALUES (?, ?, ?, ?)
+            """,
+            rows,
+        )
 
 
 def liked_songs_by_artist(conn: sqlite3.Connection) -> Dict[str, List[Tuple[str, str]]]:

@@ -141,3 +141,11 @@ def test_toggle_favorite_round_trips(tmp_path):
     assert db.favorite_event_ids(conn) == {"evt1"}
     assert db.toggle_favorite(conn, "evt1") is False  # removed
     assert db.favorite_event_ids(conn) == set()
+
+
+def test_replace_liked_songs_empty_clears_table(tmp_path):
+    conn = db.connect(str(tmp_path / "t.db"))
+    db.init_db(conn)
+    db.replace_liked_songs(conn, [LikedSong("t1", "X", "u", ["A"])])
+    db.replace_liked_songs(conn, [])
+    assert db.liked_songs_by_artist(conn) == {}
