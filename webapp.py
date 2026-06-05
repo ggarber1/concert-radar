@@ -44,7 +44,7 @@ def create_app(config: Optional[Config] = None) -> Flask:
     def favorite():
         event_id = request.form.get("event_id", "")
         target = request.form.get("redirect", "/")
-        if not target.startswith("/") or target.startswith("//"):
+        if target not in ("/", "/?favorites=1"):
             target = "/"
         event_id = event_id.strip()
         if event_id:

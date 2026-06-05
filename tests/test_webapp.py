@@ -70,17 +70,16 @@ def test_post_favorite_toggles_and_redirects(tmp_path):
 def test_post_favorite_rejects_offsite_redirect(tmp_path):
     db_path = str(tmp_path / "t.db")
     seed(db_path)
-    app = webapp.create_app(cfg(db_path))
+    client = webapp.create_app(cfg(db_path)).test_client()
 
-    resp = app.test_client().post(
-        "/favorite", data={"event_id": "e1", "redirect": "https://evil.example/x"})
-    assert resp.status_code == 302
-    assert resp.headers["Location"].endswith("/")  # fell back to "/"
+    for bad in ["https://evil.example/x", "//evil.example/x", "/\\evil.example", "/concerts"]:
+        resp = client.post("/favorite", data={"event_id": "e1", "redirect": bad})
+        assert resp.status_code == 302
+        assert resp.headers["Location"].endswith("/"), f"{bad!r} should fall back to /"
 
-    resp2 = app.test_client().post(
-        "/favorite", data={"event_id": "e1", "redirect": "//evil.example/x"})
-    assert resp2.status_code == 302
-    assert resp2.headers["Location"].endswith("/")  # protocol-relative also rejected
+    # the one non-root legit destination is preserved
+    ok = client.post("/favorite", data={"event_id": "e1", "redirect": "/?favorites=1"})
+    assert ok.headers["Location"].endswith("/?favorites=1")
 
 
 def test_favorites_filter_shows_only_favorited(tmp_path):
