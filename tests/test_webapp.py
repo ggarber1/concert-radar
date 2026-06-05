@@ -77,6 +77,11 @@ def test_post_favorite_rejects_offsite_redirect(tmp_path):
     assert resp.status_code == 302
     assert resp.headers["Location"].endswith("/")  # fell back to "/"
 
+    resp2 = app.test_client().post(
+        "/favorite", data={"event_id": "e1", "redirect": "//evil.example/x"})
+    assert resp2.status_code == 302
+    assert resp2.headers["Location"].endswith("/")  # protocol-relative also rejected
+
 
 def test_favorites_filter_shows_only_favorited(tmp_path):
     db_path = str(tmp_path / "t.db")
@@ -92,6 +97,20 @@ def test_favorites_filter_shows_only_favorited(tmp_path):
 
     assert "Phoebe Bridgers" in body       # favorited -> shown
     assert "Julien Baker" not in body      # not favorited -> hidden
+
+
+def test_index_star_reflects_favorite_state(tmp_path):
+    db_path = str(tmp_path / "t.db")
+    seed(db_path)
+    client = webapp.create_app(cfg(db_path)).test_client()
+
+    before = client.get("/").get_data(as_text=True)
+    assert 'title="Toggle favorite">☆' in before  # hollow star button when not favorited
+
+    client.post("/favorite", data={"event_id": "e1", "redirect": "/"})
+
+    after = client.get("/").get_data(as_text=True)
+    assert 'title="Toggle favorite">★' in after    # filled star button after favoriting
 
 
 def test_index_shows_liked_song_dropdown(tmp_path):
