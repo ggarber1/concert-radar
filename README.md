@@ -16,6 +16,11 @@ Get credentials:
 - **Spotify:** create an app at developer.spotify.com, copy Client ID/Secret
   into `.env`, add redirect URI `http://127.0.0.1:8888/callback`, then run
   `python spotify_auth.py` and paste the printed `SPOTIFY_REFRESH_TOKEN` into `.env`.
+  **Requires Spotify Premium** on the account that owns the app — since
+  Feb 2026, Web API access in Development Mode is Premium-only, and the app
+  stops working if that subscription lapses. The endpoints this app uses
+  (`/me/tracks`, `/me/following`) are your own library/follows and are not
+  affected by the Feb 2026 endpoint deprecations.
 - **Ticketmaster:** get a Discovery API key at developer.ticketmaster.com.
 - **Location:** set `HOME_LATLONG` (e.g. `39.7392,-104.9903`) and `RADIUS_MILES`.
 
@@ -49,3 +54,5 @@ pytest -v
 - Concerts come from Ticketmaster only; small/DIY shows may be missing.
 - Artist↔event matching is case-insensitive exact name match, so unusual
   spellings can be missed.
+- Spotify Web API needs Premium (see Setup). If the scraper suddenly logs
+  401/403s from Spotify, check the subscription first.
