@@ -1,7 +1,7 @@
 import db
 import scraper
 from config import Config
-from models import Artist, Concert, RawEvent
+from models import Artist, Concert, RawEvent, LikedSong
 
 
 def fake_config(db_path):
@@ -24,8 +24,10 @@ def test_run_matches_and_persists_and_records_status(tmp_path, monkeypatch):
     db.init_db(conn)
 
     monkeypatch.setattr(scraper.spotify_client, "get_access_token", lambda *a: "tok")
-    monkeypatch.setattr(scraper.spotify_client, "all_artists",
-                        lambda tok: [Artist("Phoebe Bridgers"), Artist("Julien Baker")])
+    monkeypatch.setattr(scraper.spotify_client, "liked_tracks",
+                        lambda tok: [LikedSong("t1", "Song", "https://open.spotify.com/track/t1", ["Phoebe Bridgers"])])
+    monkeypatch.setattr(scraper.spotify_client, "followed_artists",
+                        lambda tok: {"Julien Baker"})
 
     def fake_search(name, latlong, radius, key, **kw):
         if name == "Phoebe Bridgers":
@@ -51,8 +53,10 @@ def test_run_isolates_per_artist_errors(tmp_path, monkeypatch):
     db.init_db(conn)
 
     monkeypatch.setattr(scraper.spotify_client, "get_access_token", lambda *a: "tok")
-    monkeypatch.setattr(scraper.spotify_client, "all_artists",
-                        lambda tok: [Artist("Boom"), Artist("Phoebe Bridgers")])
+    monkeypatch.setattr(scraper.spotify_client, "liked_tracks",
+                        lambda tok: [LikedSong("t1", "Song", "u", ["Phoebe Bridgers"])])
+    monkeypatch.setattr(scraper.spotify_client, "followed_artists",
+                        lambda tok: {"Boom"})
 
     def fake_search(name, latlong, radius, key, **kw):
         if name == "Boom":
@@ -74,7 +78,8 @@ def test_run_with_no_artists_records_zeroes(tmp_path, monkeypatch):
     db.init_db(conn)
 
     monkeypatch.setattr(scraper.spotify_client, "get_access_token", lambda *a: "tok")
-    monkeypatch.setattr(scraper.spotify_client, "all_artists", lambda tok: [])
+    monkeypatch.setattr(scraper.spotify_client, "liked_tracks", lambda tok: [])
+    monkeypatch.setattr(scraper.spotify_client, "followed_artists", lambda tok: set())
 
     scraper.run(conn, fake_config(str(tmp_path / "t.db")),
                 ran_at="2026-05-31T12:00:00", sleep=lambda s: None)
@@ -84,3 +89,23 @@ def test_run_with_no_artists_records_zeroes(tmp_path, monkeypatch):
     assert last["concert_count"] == 0
     assert last["error_count"] == 0
     assert db.upcoming_concerts(conn, today="2026-05-31") == []
+
+
+def test_run_stores_liked_songs(tmp_path, monkeypatch):
+    conn = db.connect(str(tmp_path / "t.db"))
+    db.init_db(conn)
+
+    monkeypatch.setattr(scraper.spotify_client, "get_access_token", lambda *a: "tok")
+    monkeypatch.setattr(scraper.spotify_client, "liked_tracks",
+                        lambda tok: [LikedSong("t1", "Motion Sickness",
+                                               "https://open.spotify.com/track/t1", ["Phoebe Bridgers"])])
+    monkeypatch.setattr(scraper.spotify_client, "followed_artists", lambda tok: set())
+    monkeypatch.setattr(scraper.ticketmaster_client, "search_events",
+                        lambda name, latlong, radius, key, **kw: [])
+
+    scraper.run(conn, fake_config(str(tmp_path / "t.db")),
+                ran_at="2026-05-31T12:00:00", sleep=lambda s: None)
+
+    assert db.liked_songs_by_artist(conn) == {
+        "phoebe bridgers": [("Motion Sickness", "https://open.spotify.com/track/t1")]
+    }
