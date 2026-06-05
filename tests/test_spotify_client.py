@@ -120,3 +120,23 @@ def test_liked_tracks_handles_missing_url_and_skips_nameless_artists():
 def test_dedupe_artist_names_casefold():
     result = spotify_client.dedupe_artist_names(["boygenius", "Boygenius", "Phoebe Bridgers"])
     assert result == [Artist(name="Boygenius"), Artist(name="Phoebe Bridgers")]
+
+
+@responses.activate
+def test_liked_tracks_skips_tracks_without_id():
+    responses.get(
+        "https://api.spotify.com/v1/me/tracks",
+        json={"items": [
+            {"track": {"name": "Ghost", "artists": [{"name": "X"}]}},          # no id -> skipped
+            {"track": {"id": "t5", "name": "Real", "artists": [{"name": "Y"}]}},
+        ], "next": None},
+        status=200,
+    )
+
+    tracks = spotify_client.liked_tracks("token")
+
+    assert [t.track_id for t in tracks] == ["t5"]
+
+
+def test_dedupe_artist_names_accepts_a_set():
+    assert spotify_client.dedupe_artist_names({"boygenius", "Boygenius"}) == [Artist(name="Boygenius")]

@@ -1,4 +1,4 @@
-from typing import List, Set
+from typing import Iterable, List, Set
 
 import requests
 
@@ -48,7 +48,7 @@ def liked_tracks(access_token: str) -> List[LikedSong]:
                 artist_names=artist_names,
             ))
         url = data.get("next")
-        params = None
+        params = None  # `next` already encodes limit/offset
     return tracks
 
 
@@ -69,7 +69,7 @@ def followed_artists(access_token: str) -> Set[str]:
     return names
 
 
-def dedupe_artist_names(names) -> List[Artist]:
+def dedupe_artist_names(names: Iterable[str]) -> List[Artist]:
     seen = {}
     for name in sorted(names):
         key = name.casefold()
