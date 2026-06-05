@@ -3,7 +3,7 @@ import requests
 import responses
 
 import spotify_client
-from models import Artist
+from models import Artist, LikedSong
 
 
 @responses.activate
@@ -20,30 +20,6 @@ def test_get_access_token():
 
 
 @responses.activate
-def test_liked_song_artists_follows_paging():
-    responses.get(
-        "https://api.spotify.com/v1/me/tracks",
-        json={
-            "items": [{"track": {"artists": [{"name": "Phoebe Bridgers"}]}}],
-            "next": "https://api.spotify.com/v1/me/tracks?offset=1",
-        },
-        status=200,
-    )
-    responses.get(
-        "https://api.spotify.com/v1/me/tracks?offset=1",
-        json={
-            "items": [{"track": {"artists": [{"name": "Julien Baker"}]}}],
-            "next": None,
-        },
-        status=200,
-    )
-
-    names = spotify_client.liked_song_artists("token")
-
-    assert names == {"Phoebe Bridgers", "Julien Baker"}
-
-
-@responses.activate
 def test_followed_artists_uses_cursor_paging():
     responses.get(
         "https://api.spotify.com/v1/me/following",
@@ -54,26 +30,6 @@ def test_followed_artists_uses_cursor_paging():
     names = spotify_client.followed_artists("token")
 
     assert names == {"boygenius"}
-
-
-@responses.activate
-def test_all_artists_dedups_case_insensitively():
-    responses.get(
-        "https://api.spotify.com/v1/me/tracks",
-        json={"items": [{"track": {"artists": [{"name": "boygenius"}]}}], "next": None},
-        status=200,
-    )
-    responses.get(
-        "https://api.spotify.com/v1/me/following",
-        json={"artists": {"items": [{"name": "Boygenius"}], "next": None}},
-        status=200,
-    )
-
-    artists = spotify_client.all_artists("token")
-
-    # Union {"boygenius","Boygenius"}; plain sorted() -> ["Boygenius","boygenius"]
-    # (capital B sorts before lowercase b), so the first spelling kept is "Boygenius".
-    assert artists == [Artist(name="Boygenius")]
 
 
 @responses.activate
@@ -105,3 +61,62 @@ def test_get_access_token_raises_on_error():
 
     with pytest.raises(requests.exceptions.HTTPError):
         spotify_client.get_access_token("cid", "secret", "bad")
+
+
+@responses.activate
+def test_liked_tracks_parses_and_pages():
+    responses.get(
+        "https://api.spotify.com/v1/me/tracks",
+        json={
+            "items": [{"track": {
+                "id": "t1",
+                "name": "Graceland",
+                "external_urls": {"spotify": "https://open.spotify.com/track/t1"},
+                "artists": [{"name": "Paul Simon"}],
+            }}],
+            "next": "https://api.spotify.com/v1/me/tracks?offset=1",
+        },
+        status=200,
+    )
+    responses.get(
+        "https://api.spotify.com/v1/me/tracks?offset=1",
+        json={
+            "items": [{"track": {
+                "id": "t2",
+                "name": "Duo",
+                "external_urls": {"spotify": "https://open.spotify.com/track/t2"},
+                "artists": [{"name": "A"}, {"name": "B"}],
+            }}],
+            "next": None,
+        },
+        status=200,
+    )
+
+    tracks = spotify_client.liked_tracks("token")
+
+    assert tracks == [
+        LikedSong("t1", "Graceland", "https://open.spotify.com/track/t1", ["Paul Simon"]),
+        LikedSong("t2", "Duo", "https://open.spotify.com/track/t2", ["A", "B"]),
+    ]
+
+
+@responses.activate
+def test_liked_tracks_handles_missing_url_and_skips_nameless_artists():
+    responses.get(
+        "https://api.spotify.com/v1/me/tracks",
+        json={"items": [{"track": {
+            "id": "t9",
+            "name": "No URL",
+            "artists": [{"name": "Solo"}, {"foo": "bar"}],  # second artist has no name
+        }}], "next": None},
+        status=200,
+    )
+
+    tracks = spotify_client.liked_tracks("token")
+
+    assert tracks == [LikedSong("t9", "No URL", "", ["Solo"])]
+
+
+def test_dedupe_artist_names_casefold():
+    result = spotify_client.dedupe_artist_names(["boygenius", "Boygenius", "Phoebe Bridgers"])
+    assert result == [Artist(name="Boygenius"), Artist(name="Phoebe Bridgers")]

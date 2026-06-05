@@ -2,7 +2,7 @@ from typing import List, Set
 
 import requests
 
-from models import Artist
+from models import Artist, LikedSong
 
 TOKEN_URL = "https://accounts.spotify.com/api/token"
 TRACKS_URL = "https://api.spotify.com/v1/me/tracks"
@@ -24,8 +24,8 @@ def _headers(access_token: str) -> dict:
     return {"Authorization": f"Bearer {access_token}"}
 
 
-def liked_song_artists(access_token: str) -> Set[str]:
-    names: Set[str] = set()
+def liked_tracks(access_token: str) -> List[LikedSong]:
+    tracks: List[LikedSong] = []
     url = TRACKS_URL
     params = {"limit": 50}
     while url:
@@ -34,13 +34,22 @@ def liked_song_artists(access_token: str) -> Set[str]:
         data = resp.json()
         for item in data.get("items", []):
             track = item.get("track") or {}
-            for artist in track.get("artists", []):
-                name = artist.get("name")
-                if name:
-                    names.add(name)
+            track_id = track.get("id")
+            if not track_id:
+                continue
+            artist_names = [
+                a["name"] for a in track.get("artists", []) if a.get("name")
+            ]
+            spotify_url = (track.get("external_urls") or {}).get("spotify", "")
+            tracks.append(LikedSong(
+                track_id=track_id,
+                track_name=track.get("name", ""),
+                spotify_url=spotify_url,
+                artist_names=artist_names,
+            ))
         url = data.get("next")
-        params = None  # `next` already encodes offset
-    return names
+        params = None
+    return tracks
 
 
 def followed_artists(access_token: str) -> Set[str]:
@@ -60,11 +69,9 @@ def followed_artists(access_token: str) -> Set[str]:
     return names
 
 
-def all_artists(access_token: str) -> List[Artist]:
-    combined = liked_song_artists(access_token) | followed_artists(access_token)
-    # Dedup case-insensitively, keeping the first spelling in sorted order (deterministic).
+def dedupe_artist_names(names) -> List[Artist]:
     seen = {}
-    for name in sorted(combined):
+    for name in sorted(names):
         key = name.casefold()
         if key not in seen:
             seen[key] = name
