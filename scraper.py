@@ -17,9 +17,9 @@ def run(conn, config: Config, ran_at: str, sleep: Callable[[float], None] = time
     )
     tracks = spotify_client.liked_tracks(token)
     db.replace_liked_songs(conn, tracks)
-    names = {name for track in tracks for name in track.artist_names}
-    names |= spotify_client.followed_artists(token)
-    artists = spotify_client.dedupe_artist_names(names)
+    artist_names = {name for track in tracks for name in track.artist_names}
+    artist_names |= spotify_client.followed_artists(token)
+    artists = spotify_client.dedupe_artist_names(artist_names)
 
     concert_count = 0
     error_count = 0

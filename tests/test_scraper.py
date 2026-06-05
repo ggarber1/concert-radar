@@ -109,3 +109,20 @@ def test_run_stores_liked_songs(tmp_path, monkeypatch):
     assert db.liked_songs_by_artist(conn) == {
         "phoebe bridgers": [("Motion Sickness", "https://open.spotify.com/track/t1")]
     }
+
+
+def test_run_dedupes_artist_in_both_sources(tmp_path, monkeypatch):
+    conn = db.connect(str(tmp_path / "t.db"))
+    db.init_db(conn)
+    monkeypatch.setattr(scraper.spotify_client, "get_access_token", lambda *a: "tok")
+    monkeypatch.setattr(scraper.spotify_client, "liked_tracks",
+                        lambda tok: [LikedSong("t1", "Song", "u", ["Phoebe Bridgers"])])
+    monkeypatch.setattr(scraper.spotify_client, "followed_artists",
+                        lambda tok: {"Phoebe Bridgers"})
+    monkeypatch.setattr(scraper.ticketmaster_client, "search_events",
+                        lambda *a, **kw: [])
+
+    scraper.run(conn, fake_config(str(tmp_path / "t.db")),
+                ran_at="2026-05-31T12:00:00", sleep=lambda s: None)
+
+    assert db.get_last_run(conn)["artist_count"] == 1  # same artist from both sources -> one query
