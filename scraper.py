@@ -15,7 +15,11 @@ def run(conn, config: Config, ran_at: str, sleep: Callable[[float], None] = time
     token = spotify_client.get_access_token(
         config.spotify_client_id, config.spotify_client_secret, config.spotify_refresh_token
     )
-    artists = spotify_client.all_artists(token)
+    tracks = spotify_client.liked_tracks(token)
+    db.replace_liked_songs(conn, tracks)
+    artist_names = {name for track in tracks for name in track.artist_names}
+    artist_names |= spotify_client.followed_artists(token)
+    artists = spotify_client.dedupe_artist_names(artist_names)
 
     concert_count = 0
     error_count = 0

@@ -1,7 +1,7 @@
 import sqlite3
-from typing import List, Optional
+from typing import Dict, List, Optional, Set, Tuple
 
-from models import Concert
+from models import Concert, LikedSong
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS concerts (
@@ -21,6 +21,18 @@ CREATE TABLE IF NOT EXISTS meta (
     artist_count  INTEGER,
     concert_count INTEGER,
     error_count   INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS liked_songs (
+    track_id    TEXT NOT NULL,
+    artist_name TEXT NOT NULL,
+    track_name  TEXT NOT NULL,
+    spotify_uri TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (track_id, artist_name)
+);
+
+CREATE TABLE IF NOT EXISTS favorites (
+    event_id TEXT PRIMARY KEY
 );
 """
 
@@ -94,3 +106,58 @@ def record_run(conn: sqlite3.Connection, ran_at: str, artist_count: int,
 def get_last_run(conn: sqlite3.Connection) -> Optional[dict]:
     row = conn.execute("SELECT * FROM meta WHERE id = 1").fetchone()
     return dict(row) if row else None
+
+
+def replace_liked_songs(conn: sqlite3.Connection, liked_songs: List[LikedSong]) -> None:
+    rows = [
+        (s.track_id, artist, s.track_name, s.spotify_uri)
+        for s in liked_songs
+        for artist in s.artist_names
+    ]
+    with conn:
+        conn.execute("DELETE FROM liked_songs")
+        conn.executemany(
+            """
+            INSERT OR REPLACE INTO liked_songs (track_id, artist_name, track_name, spotify_uri)
+            VALUES (?, ?, ?, ?)
+            """,
+            rows,
+        )
+
+
+def liked_songs_by_artist(conn: sqlite3.Connection) -> Dict[str, List[Tuple[str, str]]]:
+    rows = conn.execute(
+        "SELECT artist_name, track_name, spotify_uri FROM liked_songs"
+    ).fetchall()
+    grouped: Dict[str, List[Tuple[str, str]]] = {}
+    seen: Dict[str, set] = {}
+    for r in rows:
+        key = r["artist_name"].casefold()
+        pair = (r["track_name"], r["spotify_uri"])
+        if key not in grouped:
+            grouped[key] = []
+            seen[key] = set()
+        if pair not in seen[key]:
+            seen[key].add(pair)
+            grouped[key].append(pair)
+    for key in grouped:
+        grouped[key].sort(key=lambda p: p[0])
+    return grouped
+
+
+def toggle_favorite(conn: sqlite3.Connection, event_id: str) -> bool:
+    existing = conn.execute(
+        "SELECT 1 FROM favorites WHERE event_id = ?", (event_id,)
+    ).fetchone()
+    if existing:
+        conn.execute("DELETE FROM favorites WHERE event_id = ?", (event_id,))
+        conn.commit()
+        return False
+    conn.execute("INSERT INTO favorites (event_id) VALUES (?)", (event_id,))
+    conn.commit()
+    return True
+
+
+def favorite_event_ids(conn: sqlite3.Connection) -> Set[str]:
+    rows = conn.execute("SELECT event_id FROM favorites").fetchall()
+    return {r["event_id"] for r in rows}

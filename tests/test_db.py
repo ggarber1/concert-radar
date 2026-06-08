@@ -1,5 +1,5 @@
 import db
-from models import Concert
+from models import Concert, LikedSong
 
 
 def make_concert(event_id="evt1", date="2026-07-04", artist="Phoebe Bridgers"):
@@ -99,3 +99,53 @@ def test_upcoming_includes_today(tmp_path):
 
     rows = db.upcoming_concerts(conn, today="2026-05-31")
     assert [r.event_id for r in rows] == ["today"]
+
+
+def test_replace_liked_songs_replaces_and_flattens_multiartist(tmp_path):
+    conn = db.connect(str(tmp_path / "t.db"))
+    db.init_db(conn)
+
+    db.replace_liked_songs(conn, [
+        LikedSong("t1", "Graceland", "spotify:track:t1", ["Paul Simon"]),
+        LikedSong("t2", "Duo", "spotify:track:t2", ["A", "B"]),
+    ])
+    # second call must REPLACE, not append
+    db.replace_liked_songs(conn, [
+        LikedSong("t3", "Only One", "spotify:track:t3", ["Paul Simon"]),
+    ])
+
+    by_artist = db.liked_songs_by_artist(conn)
+    assert by_artist == {"paul simon": [("Only One", "spotify:track:t3")]}
+
+
+def test_liked_songs_by_artist_groups_casefold_sorted_deduped(tmp_path):
+    conn = db.connect(str(tmp_path / "t.db"))
+    db.init_db(conn)
+    db.replace_liked_songs(conn, [
+        LikedSong("t1", "Zebra", "u1", ["boygenius"]),
+        LikedSong("t2", "Apple", "u2", ["Boygenius"]),   # different case -> same group
+        LikedSong("t2", "Apple", "u2", ["Boygenius"]),   # duplicate row (same PK) -> deduped
+    ])
+
+    by_artist = db.liked_songs_by_artist(conn)
+
+    assert list(by_artist.keys()) == ["boygenius"]
+    assert by_artist["boygenius"] == [("Apple", "u2"), ("Zebra", "u1")]  # sorted by track name
+
+
+def test_toggle_favorite_round_trips(tmp_path):
+    conn = db.connect(str(tmp_path / "t.db"))
+    db.init_db(conn)
+
+    assert db.toggle_favorite(conn, "evt1") is True   # added
+    assert db.favorite_event_ids(conn) == {"evt1"}
+    assert db.toggle_favorite(conn, "evt1") is False  # removed
+    assert db.favorite_event_ids(conn) == set()
+
+
+def test_replace_liked_songs_empty_clears_table(tmp_path):
+    conn = db.connect(str(tmp_path / "t.db"))
+    db.init_db(conn)
+    db.replace_liked_songs(conn, [LikedSong("t1", "X", "u", ["A"])])
+    db.replace_liked_songs(conn, [])
+    assert db.liked_songs_by_artist(conn) == {}

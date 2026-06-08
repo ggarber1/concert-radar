@@ -1,7 +1,7 @@
 import datetime
 from typing import Optional
 
-from flask import Flask, render_template
+from flask import Flask, redirect, render_template, request
 
 import db
 from config import Config, get_config
@@ -17,8 +17,41 @@ def create_app(config: Optional[Config] = None) -> Flask:
         db.init_db(conn)
         today = datetime.date.today().isoformat()
         concerts = db.upcoming_concerts(conn, today)
-        last_run = db.get_last_run(conn)
-        return render_template("index.html", concerts=concerts, last_run=last_run)
+        fav_ids = db.favorite_event_ids(conn)
+        songs_by_artist = db.liked_songs_by_artist(conn)
+
+        show_favorites = request.args.get("favorites") == "1"
+        if show_favorites:
+            concerts = [c for c in concerts if c.event_id in fav_ids]
+
+        rows = [
+            {
+                "concert": c,
+                "is_favorite": c.event_id in fav_ids,
+                "liked_songs": songs_by_artist.get(c.artist_name.casefold(), []),
+            }
+            for c in concerts
+        ]
+        return render_template(
+            "index.html",
+            rows=rows,
+            last_run=db.get_last_run(conn),
+            show_favorites=show_favorites,
+            current_path=request.full_path.rstrip("?"),
+        )
+
+    @app.route("/favorite", methods=["POST"])
+    def favorite():
+        event_id = request.form.get("event_id", "")
+        target = request.form.get("redirect", "/")
+        if target not in ("/", "/?favorites=1"):
+            target = "/"
+        event_id = event_id.strip()
+        if event_id:
+            conn = db.connect(config.db_path)
+            db.init_db(conn)
+            db.toggle_favorite(conn, event_id)
+        return redirect(target)
 
     return app
 

@@ -12,6 +12,12 @@ BASE_ENV = {
 }
 
 
+@pytest.fixture(autouse=True)
+def no_dotenv_file(monkeypatch):
+    # Tests must depend only on the patched environment, never on a real .env
+    monkeypatch.setattr(config_module, "load_dotenv", lambda *a, **k: False)
+
+
 def test_get_config_reads_env_with_defaults(monkeypatch):
     for k, v in BASE_ENV.items():
         monkeypatch.setenv(k, v)

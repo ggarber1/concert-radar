@@ -7,13 +7,19 @@
   <style>
     body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
     h1 { margin-bottom: 0.2rem; }
-    .freshness { color: #666; font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .freshness { color: #666; font-size: 0.9rem; margin-bottom: 0.5rem; }
+    .filter { margin-bottom: 1.5rem; font-size: 0.9rem; }
     .concert { border-bottom: 1px solid #eee; padding: 0.8rem 0; }
     .date { font-weight: 600; }
     .artist { font-size: 1.1rem; }
     .venue { color: #444; }
     a { color: #1db954; }
     .empty { color: #888; font-style: italic; }
+    .fav { background: none; border: none; cursor: pointer; font-size: 1.2rem; color: #f0a500; padding: 0; }
+    .star-form { display: inline; }
+    details { margin-top: 0.3rem; }
+    summary { cursor: pointer; color: #555; font-size: 0.9rem; }
+    details ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
   </style>
 </head>
 <body>
@@ -28,17 +34,42 @@
     <div class="freshness">No scrape has run yet.</div>
   {% endif %}
 
-  {% if concerts %}
-    {% for c in concerts %}
+  <div class="filter">
+    {% if show_favorites %}
+      <a href="/">Show all</a>
+    {% else %}
+      <a href="/?favorites=1">★ Favorites only</a>
+    {% endif %}
+  </div>
+
+  {% if rows %}
+    {% for row in rows %}
       <div class="concert">
-        <div class="date">{{ c.event_date }}</div>
-        <div class="artist">{{ c.artist_name }}</div>
-        <div class="venue">{{ c.venue }}{% if c.city %}, {{ c.city }}{% endif %}</div>
-        {% if c.ticket_url and c.ticket_url.startswith('http') %}<a href="{{ c.ticket_url }}" rel="noopener noreferrer">Buy tickets</a>{% endif %}
+        <form class="star-form" method="post" action="/favorite">
+          <input type="hidden" name="event_id" value="{{ row.concert.event_id }}">
+          <input type="hidden" name="redirect" value="{{ current_path }}">
+          <button class="fav" type="submit" title="Toggle favorite">{{ "★" if row.is_favorite else "☆" }}</button>
+        </form>
+        <span class="date">{{ row.concert.event_date }}</span>
+        <div class="artist">{{ row.concert.artist_name }}</div>
+        <div class="venue">{{ row.concert.venue }}{% if row.concert.city %}, {{ row.concert.city }}{% endif %}</div>
+        {% if row.concert.ticket_url and row.concert.ticket_url.startswith('http') %}
+          <a href="{{ row.concert.ticket_url }}" rel="noopener noreferrer">Buy tickets</a>
+        {% endif %}
+        {% if row.liked_songs %}
+          <details>
+            <summary>Liked songs ({{ row.liked_songs|length }})</summary>
+            <ul>
+              {% for name, url in row.liked_songs %}
+                <li>{% if url and (url.startswith('http') or url.startswith('spotify:')) %}<a href="{{ url }}" rel="noopener noreferrer">{{ name }}</a>{% else %}{{ name }}{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </details>
+        {% endif %}
       </div>
     {% endfor %}
   {% else %}
-    <p class="empty">No upcoming concerts found yet.</p>
+    <p class="empty">{% if show_favorites %}No favorited concerts yet.{% else %}No upcoming concerts found yet.{% endif %}</p>
   {% endif %}
 </body>
 </html>

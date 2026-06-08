@@ -23,3 +23,11 @@ class Concert:
 class RawEvent:
     concert: Concert
     attraction_names: List[str]
+
+
+@dataclass
+class LikedSong:
+    track_id: str
+    track_name: str
+    spotify_uri: str
+    artist_names: List[str]
