@@ -136,6 +136,7 @@ def test_favorite_fetch_returns_json(tmp_path):
 
     r2 = client.post("/favorite", data={"event_id": "e1"},
                      headers={"X-Requested-With": "fetch"})
+    assert r2.status_code == 200
     assert r2.get_json() == {"favorited": False}
 
     assert db.favorite_event_ids(db.connect(db_path)) == set()  # ends unfavorited
