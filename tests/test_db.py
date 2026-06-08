@@ -106,16 +106,16 @@ def test_replace_liked_songs_replaces_and_flattens_multiartist(tmp_path):
     db.init_db(conn)
 
     db.replace_liked_songs(conn, [
-        LikedSong("t1", "Graceland", "https://open.spotify.com/track/t1", ["Paul Simon"]),
-        LikedSong("t2", "Duo", "https://open.spotify.com/track/t2", ["A", "B"]),
+        LikedSong("t1", "Graceland", "spotify:track:t1", ["Paul Simon"]),
+        LikedSong("t2", "Duo", "spotify:track:t2", ["A", "B"]),
     ])
     # second call must REPLACE, not append
     db.replace_liked_songs(conn, [
-        LikedSong("t3", "Only One", "https://open.spotify.com/track/t3", ["Paul Simon"]),
+        LikedSong("t3", "Only One", "spotify:track:t3", ["Paul Simon"]),
     ])
 
     by_artist = db.liked_songs_by_artist(conn)
-    assert by_artist == {"paul simon": [("Only One", "https://open.spotify.com/track/t3")]}
+    assert by_artist == {"paul simon": [("Only One", "spotify:track:t3")]}
 
 
 def test_liked_songs_by_artist_groups_casefold_sorted_deduped(tmp_path):

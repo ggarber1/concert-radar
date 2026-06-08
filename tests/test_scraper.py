@@ -25,7 +25,7 @@ def test_run_matches_and_persists_and_records_status(tmp_path, monkeypatch):
 
     monkeypatch.setattr(scraper.spotify_client, "get_access_token", lambda *a: "tok")
     monkeypatch.setattr(scraper.spotify_client, "liked_tracks",
-                        lambda tok: [LikedSong("t1", "Song", "https://open.spotify.com/track/t1", ["Phoebe Bridgers"])])
+                        lambda tok: [LikedSong("t1", "Song", "spotify:track:t1", ["Phoebe Bridgers"])])
     monkeypatch.setattr(scraper.spotify_client, "followed_artists",
                         lambda tok: {"Julien Baker"})
 
@@ -98,7 +98,7 @@ def test_run_stores_liked_songs(tmp_path, monkeypatch):
     monkeypatch.setattr(scraper.spotify_client, "get_access_token", lambda *a: "tok")
     monkeypatch.setattr(scraper.spotify_client, "liked_tracks",
                         lambda tok: [LikedSong("t1", "Motion Sickness",
-                                               "https://open.spotify.com/track/t1", ["Phoebe Bridgers"])])
+                                               "spotify:track:t1", ["Phoebe Bridgers"])])
     monkeypatch.setattr(scraper.spotify_client, "followed_artists", lambda tok: set())
     monkeypatch.setattr(scraper.ticketmaster_client, "search_events",
                         lambda name, latlong, radius, key, **kw: [])
@@ -107,7 +107,7 @@ def test_run_stores_liked_songs(tmp_path, monkeypatch):
                 ran_at="2026-05-31T12:00:00", sleep=lambda s: None)
 
     assert db.liked_songs_by_artist(conn) == {
-        "phoebe bridgers": [("Motion Sickness", "https://open.spotify.com/track/t1")]
+        "phoebe bridgers": [("Motion Sickness", "spotify:track:t1")]
     }
 
 

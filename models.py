@@ -29,5 +29,5 @@ class RawEvent:
 class LikedSong:
     track_id: str
     track_name: str
-    spotify_url: str
+    spotify_uri: str
     artist_names: List[str]

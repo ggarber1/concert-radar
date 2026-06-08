@@ -71,6 +71,7 @@ def test_liked_tracks_parses_and_pages():
             "items": [{"track": {
                 "id": "t1",
                 "name": "Graceland",
+                "uri": "spotify:track:t1",
                 "external_urls": {"spotify": "https://open.spotify.com/track/t1"},
                 "artists": [{"name": "Paul Simon"}],
             }}],
@@ -84,6 +85,7 @@ def test_liked_tracks_parses_and_pages():
             "items": [{"track": {
                 "id": "t2",
                 "name": "Duo",
+                "uri": "spotify:track:t2",
                 "external_urls": {"spotify": "https://open.spotify.com/track/t2"},
                 "artists": [{"name": "A"}, {"name": "B"}],
             }}],
@@ -95,18 +97,19 @@ def test_liked_tracks_parses_and_pages():
     tracks = spotify_client.liked_tracks("token")
 
     assert tracks == [
-        LikedSong("t1", "Graceland", "https://open.spotify.com/track/t1", ["Paul Simon"]),
-        LikedSong("t2", "Duo", "https://open.spotify.com/track/t2", ["A", "B"]),
+        LikedSong("t1", "Graceland", "spotify:track:t1", ["Paul Simon"]),
+        LikedSong("t2", "Duo", "spotify:track:t2", ["A", "B"]),
     ]
 
 
 @responses.activate
-def test_liked_tracks_handles_missing_url_and_skips_nameless_artists():
+def test_liked_tracks_handles_missing_uri_and_skips_nameless_artists():
     responses.get(
         "https://api.spotify.com/v1/me/tracks",
         json={"items": [{"track": {
             "id": "t9",
             "name": "No URL",
+            # no "uri" key -> spotify_uri should default to ""
             "artists": [{"name": "Solo"}, {"foo": "bar"}],  # second artist has no name
         }}], "next": None},
         status=200,

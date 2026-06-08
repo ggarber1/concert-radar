@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS liked_songs (
     track_id    TEXT NOT NULL,
     artist_name TEXT NOT NULL,
     track_name  TEXT NOT NULL,
-    spotify_url TEXT NOT NULL DEFAULT '',
+    spotify_uri TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (track_id, artist_name)
 );
 
@@ -110,7 +110,7 @@ def get_last_run(conn: sqlite3.Connection) -> Optional[dict]:
 
 def replace_liked_songs(conn: sqlite3.Connection, liked_songs: List[LikedSong]) -> None:
     rows = [
-        (s.track_id, artist, s.track_name, s.spotify_url)
+        (s.track_id, artist, s.track_name, s.spotify_uri)
         for s in liked_songs
         for artist in s.artist_names
     ]
@@ -118,7 +118,7 @@ def replace_liked_songs(conn: sqlite3.Connection, liked_songs: List[LikedSong]) 
         conn.execute("DELETE FROM liked_songs")
         conn.executemany(
             """
-            INSERT OR REPLACE INTO liked_songs (track_id, artist_name, track_name, spotify_url)
+            INSERT OR REPLACE INTO liked_songs (track_id, artist_name, track_name, spotify_uri)
             VALUES (?, ?, ?, ?)
             """,
             rows,
@@ -127,13 +127,13 @@ def replace_liked_songs(conn: sqlite3.Connection, liked_songs: List[LikedSong]) 
 
 def liked_songs_by_artist(conn: sqlite3.Connection) -> Dict[str, List[Tuple[str, str]]]:
     rows = conn.execute(
-        "SELECT artist_name, track_name, spotify_url FROM liked_songs"
+        "SELECT artist_name, track_name, spotify_uri FROM liked_songs"
     ).fetchall()
     grouped: Dict[str, List[Tuple[str, str]]] = {}
     seen: Dict[str, set] = {}
     for r in rows:
         key = r["artist_name"].casefold()
-        pair = (r["track_name"], r["spotify_url"])
+        pair = (r["track_name"], r["spotify_uri"])
         if key not in grouped:
             grouped[key] = []
             seen[key] = set()

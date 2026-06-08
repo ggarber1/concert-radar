@@ -21,7 +21,7 @@ def seed(db_path):
     db.record_run(conn, ran_at="2026-05-31T00:00:00", artist_count=1,
                   concert_count=1, error_count=0)
     db.replace_liked_songs(conn, [LikedSong(
-        "t1", "Motion Sickness", "https://open.spotify.com/track/t1", ["Phoebe Bridgers"])])
+        "t1", "Motion Sickness", "spotify:track:t1", ["Phoebe Bridgers"])])
 
 
 def test_index_lists_upcoming_concerts(tmp_path):
@@ -120,5 +120,5 @@ def test_index_shows_liked_song_dropdown(tmp_path):
     body = app.test_client().get("/").get_data(as_text=True)
 
     assert "Motion Sickness" in body
-    assert "https://open.spotify.com/track/t1" in body
+    assert "spotify:track:t1" in body
     assert "<details" in body

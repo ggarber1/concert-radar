@@ -40,11 +40,11 @@ def liked_tracks(access_token: str) -> List[LikedSong]:
             artist_names = [
                 a["name"] for a in track.get("artists", []) if a.get("name")
             ]
-            spotify_url = (track.get("external_urls") or {}).get("spotify", "")
+            spotify_uri = track.get("uri", "")
             tracks.append(LikedSong(
                 track_id=track_id,
                 track_name=track.get("name", ""),
-                spotify_url=spotify_url,
+                spotify_uri=spotify_uri,
                 artist_names=artist_names,
             ))
         url = data.get("next")

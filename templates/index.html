@@ -61,7 +61,7 @@
             <summary>Liked songs ({{ row.liked_songs|length }})</summary>
             <ul>
               {% for name, url in row.liked_songs %}
-                <li>{% if url and url.startswith('http') %}<a href="{{ url }}" rel="noopener noreferrer">{{ name }}</a>{% else %}{{ name }}{% endif %}</li>
+                <li>{% if url and (url.startswith('http') or url.startswith('spotify:')) %}<a href="{{ url }}" rel="noopener noreferrer">{{ name }}</a>{% else %}{{ name }}{% endif %}</li>
               {% endfor %}
             </ul>
           </details>
