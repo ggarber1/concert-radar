@@ -42,15 +42,19 @@ def create_app(config: Optional[Config] = None) -> Flask:
 
     @app.route("/favorite", methods=["POST"])
     def favorite():
-        event_id = request.form.get("event_id", "")
-        target = request.form.get("redirect", "/")
-        if target not in ("/", "/?favorites=1"):
-            target = "/"
-        event_id = event_id.strip()
+        event_id = request.form.get("event_id", "").strip()
+        favorited = False
         if event_id:
             conn = db.connect(config.db_path)
             db.init_db(conn)
-            db.toggle_favorite(conn, event_id)
+            favorited = db.toggle_favorite(conn, event_id)
+
+        if request.headers.get("X-Requested-With") == "fetch":
+            return {"favorited": favorited}
+
+        target = request.form.get("redirect", "/")
+        if target not in ("/", "/?favorites=1"):
+            target = "/"
         return redirect(target)
 
     return app

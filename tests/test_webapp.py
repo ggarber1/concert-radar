@@ -122,3 +122,20 @@ def test_index_shows_liked_song_dropdown(tmp_path):
     assert "Motion Sickness" in body
     assert "spotify:track:t1" in body
     assert "<details" in body
+
+
+def test_favorite_fetch_returns_json(tmp_path):
+    db_path = str(tmp_path / "t.db")
+    seed(db_path)
+    client = webapp.create_app(cfg(db_path)).test_client()
+
+    r1 = client.post("/favorite", data={"event_id": "e1"},
+                     headers={"X-Requested-With": "fetch"})
+    assert r1.status_code == 200
+    assert r1.get_json() == {"favorited": True}
+
+    r2 = client.post("/favorite", data={"event_id": "e1"},
+                     headers={"X-Requested-With": "fetch"})
+    assert r2.get_json() == {"favorited": False}
+
+    assert db.favorite_event_ids(db.connect(db_path)) == set()  # ends unfavorited
