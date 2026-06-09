@@ -140,3 +140,26 @@ def test_favorite_fetch_returns_json(tmp_path):
     assert r2.get_json() == {"favorited": False}
 
     assert db.favorite_event_ids(db.connect(db_path)) == set()  # ends unfavorited
+
+
+def test_ticket_link_opens_new_tab(tmp_path):
+    db_path = str(tmp_path / "t.db")
+    seed(db_path)  # seeded concert e1 has ticket_url https://tm/e1
+    app = webapp.create_app(cfg(db_path))
+
+    body = app.test_client().get("/").get_data(as_text=True)
+
+    assert 'target="_blank"' in body
+
+
+def test_favorites_view_sets_body_flag_and_script_present(tmp_path):
+    db_path = str(tmp_path / "t.db")
+    seed(db_path)
+    app = webapp.create_app(cfg(db_path))
+
+    all_body = app.test_client().get("/").get_data(as_text=True)
+    fav_body = app.test_client().get("/?favorites=1").get_data(as_text=True)
+
+    assert 'data-favorites="1"' in fav_body         # favorites view flags <body>
+    assert 'data-favorites="1"' not in all_body     # default view does not
+    assert "fetch('/favorite'" in all_body          # inline toggle script present

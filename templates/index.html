@@ -22,7 +22,7 @@
     details ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
   </style>
 </head>
-<body>
+<body{% if show_favorites %} data-favorites="1"{% endif %}>
   <h1>Concert Radar</h1>
   {% if last_run %}
     <div class="freshness">
@@ -48,13 +48,13 @@
         <form class="star-form" method="post" action="/favorite">
           <input type="hidden" name="event_id" value="{{ row.concert.event_id }}">
           <input type="hidden" name="redirect" value="{{ current_path }}">
-          <button class="fav" type="submit" title="Toggle favorite">{{ "★" if row.is_favorite else "☆" }}</button>
+          <button class="fav" type="submit" aria-pressed="{{ 'true' if row.is_favorite else 'false' }}" title="Toggle favorite">{{ "★" if row.is_favorite else "☆" }}</button>
         </form>
         <span class="date">{{ row.concert.event_date }}</span>
         <div class="artist">{{ row.concert.artist_name }}</div>
         <div class="venue">{{ row.concert.venue }}{% if row.concert.city %}, {{ row.concert.city }}{% endif %}</div>
         {% if row.concert.ticket_url and row.concert.ticket_url.startswith('http') %}
-          <a href="{{ row.concert.ticket_url }}" rel="noopener noreferrer">Buy tickets</a>
+          <a href="{{ row.concert.ticket_url }}" target="_blank" rel="noopener noreferrer">Buy tickets</a>
         {% endif %}
         {% if row.liked_songs %}
           <details>
@@ -71,5 +71,28 @@
   {% else %}
     <p class="empty">{% if show_favorites %}No favorited concerts yet.{% else %}No upcoming concerts found yet.{% endif %}</p>
   {% endif %}
+  <script>
+    document.querySelectorAll('.star-form').forEach(function (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var btn = form.querySelector('.fav');
+        fetch('/favorite', {
+          method: 'POST',
+          headers: { 'X-Requested-With': 'fetch' },
+          body: new URLSearchParams(new FormData(form)),
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            btn.textContent = res.favorited ? '★' : '☆';
+            btn.setAttribute('aria-pressed', res.favorited ? 'true' : 'false');
+            if (document.body.dataset.favorites === '1' && !res.favorited) {
+              var row = form.closest('.concert');
+              if (row) { row.remove(); }
+            }
+          })
+          .catch(function () { form.submit(); });
+      });
+    });
+  </script>
 </body>
 </html>
