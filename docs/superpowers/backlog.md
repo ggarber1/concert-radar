@@ -2,14 +2,14 @@
 
 Captured 2026-06-08. Each item gets its own brainstorm → spec → plan → build cycle.
 
-## 1. Ticket links open in a new tab
+## 1. Ticket links open in a new tab — ✅ SHIPPED 2026-06-09
 Add `target="_blank"` (alongside the existing `rel="noopener noreferrer"`) to the
 "Buy tickets" links so they don't navigate away from the dashboard.
 - **Effort:** trivial (one template change).
 - **Note:** the `spotify:` song links launch the desktop app, not a tab, so this
   applies to the Ticketmaster links.
 
-## 2. Stop the browser's "Open Spotify?" prompt
+## 2. Stop the browser's "Open Spotify?" prompt — ⛔ WON'T BUILD (browser setting, not code)
 - **Reality check:** this prompt is enforced by the *browser* for custom URI
   schemes (`spotify:`) as a security measure. A website cannot suppress it. The
   only way to stop it is on your end: when the prompt appears, check
@@ -27,7 +27,7 @@ listing them.
   artists? Digest vs. per-run? Email provider?
 - **Effort:** medium.
 
-## 4. Favorite without a full page refresh
+## 4. Favorite without a full page refresh — ✅ SHIPPED 2026-06-09
 Toggle the star in place instead of reloading the page.
 - **Reverses** the "zero JavaScript" decision — this needs a little JS (intercept
   the star form, POST to the existing `/favorite` via fetch, flip the star).
