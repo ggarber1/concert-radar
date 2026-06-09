@@ -150,6 +150,7 @@ def test_ticket_link_opens_new_tab(tmp_path):
     body = app.test_client().get("/").get_data(as_text=True)
 
     assert 'target="_blank"' in body
+    assert 'rel="noopener noreferrer"' in body  # keep the security rel alongside _blank
 
 
 def test_favorites_view_sets_body_flag_and_script_present(tmp_path):
