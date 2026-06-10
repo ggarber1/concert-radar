@@ -1,3 +1,7 @@
+import smtplib
+
+import pytest
+
 import notifier
 from config import Config
 from models import Concert
@@ -57,6 +61,7 @@ class FakeSMTP:
     def __init__(self, host, port, timeout=None):
         self.host = host
         self.port = port
+        self.timeout = timeout
         self.calls = []
         FakeSMTP.instances.append(self)
 
@@ -84,6 +89,18 @@ def test_send_email_uses_smtp_starttls_login_send(monkeypatch):
 
     s = FakeSMTP.instances[0]
     assert (s.host, s.port) == ("smtp.x", 587)
+    assert s.timeout == 30
     assert "starttls" in s.calls
     assert ("login", "user@x", "pw") in s.calls
     assert ("send", "Subj", "user@x", "me@x") in s.calls
+
+
+def test_send_email_propagates_smtp_errors(monkeypatch):
+    class BoomSMTP(FakeSMTP):
+        def login(self, user, password):
+            raise smtplib.SMTPAuthenticationError(535, b"bad creds")
+
+    monkeypatch.setattr(notifier.smtplib, "SMTP", BoomSMTP)
+
+    with pytest.raises(smtplib.SMTPAuthenticationError):
+        notifier.send_email(smtp_config(), "Subj", "<p>hi</p>")
