@@ -20,6 +20,7 @@ def test_build_digest_subject_and_links():
     assert 'href="https://tm/e1"' in body   # http url -> clickable
     assert "boygenius" in body
     assert "Sinclair" in body
+    assert "Cambridge" in body              # city appended when present
     assert 'href=""' not in body            # empty url -> no anchor
 
 
@@ -32,3 +33,9 @@ def test_build_digest_escapes_fields():
     subject, body = notifier.build_digest([concert(artist="A & B <x>")])
     assert "A &amp; B &lt;x&gt;" in body
     assert "<x>" not in body
+
+
+def test_build_digest_blocks_non_http_scheme():
+    _, body = notifier.build_digest([concert(url="javascript:alert(1)")])
+    assert "<a" not in body            # non-http scheme -> no anchor rendered
+    assert "javascript:alert(1)" not in body
