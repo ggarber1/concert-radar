@@ -104,3 +104,42 @@ def test_send_email_propagates_smtp_errors(monkeypatch):
 
     with pytest.raises(smtplib.SMTPAuthenticationError):
         notifier.send_email(smtp_config(), "Subj", "<p>hi</p>")
+
+
+def unconfigured_config():
+    cfg = smtp_config()
+    cfg.smtp_host = ""  # missing one required field disables email
+    return cfg
+
+
+def test_notify_no_op_when_unconfigured(monkeypatch):
+    sent = []
+    monkeypatch.setattr(notifier, "send_email", lambda *a: sent.append(a))
+
+    assert notifier.notify_new_concerts(unconfigured_config(), [concert()]) is False
+    assert sent == []
+
+
+def test_notify_no_op_when_no_concerts(monkeypatch):
+    sent = []
+    monkeypatch.setattr(notifier, "send_email", lambda *a: sent.append(a))
+
+    assert notifier.notify_new_concerts(smtp_config(), []) is False
+    assert sent == []
+
+
+def test_notify_sends_when_configured(monkeypatch):
+    sent = []
+    monkeypatch.setattr(notifier, "send_email", lambda cfg, subj, html: sent.append((subj, html)))
+
+    assert notifier.notify_new_concerts(smtp_config(), [concert()]) is True
+    assert len(sent) == 1
+    assert sent[0][0] == "Concert Radar: 1 new show near you"
+
+
+def test_notify_swallows_send_failure(monkeypatch):
+    def boom(*a):
+        raise RuntimeError("smtp down")
+    monkeypatch.setattr(notifier, "send_email", boom)
+
+    assert notifier.notify_new_concerts(smtp_config(), [concert()]) is False

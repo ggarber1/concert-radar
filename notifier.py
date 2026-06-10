@@ -3,7 +3,7 @@ import smtplib
 from email.message import EmailMessage
 from typing import List, Tuple
 
-from config import Config
+from config import Config, smtp_configured
 from models import Concert
 
 
@@ -46,3 +46,15 @@ def send_email(config: Config, subject: str, html: str) -> None:
         smtp.starttls()
         smtp.login(config.smtp_user, config.smtp_password)
         smtp.send_message(msg)
+
+
+def notify_new_concerts(config: Config, concerts: List[Concert]) -> bool:
+    if not concerts or not smtp_configured(config):
+        return False
+    subject, html = build_digest(concerts)
+    try:
+        send_email(config, subject, html)
+    except Exception as exc:  # best-effort: never propagate to the scrape
+        print(f"[notifier] email send failed: {exc}")
+        return False
+    return True
