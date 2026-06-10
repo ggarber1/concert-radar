@@ -137,9 +137,10 @@ def test_notify_sends_when_configured(monkeypatch):
     assert sent[0][0] == "Concert Radar: 1 new show near you"
 
 
-def test_notify_swallows_send_failure(monkeypatch):
+def test_notify_swallows_send_failure(monkeypatch, capsys):
     def boom(*a):
         raise RuntimeError("smtp down")
     monkeypatch.setattr(notifier, "send_email", boom)
 
     assert notifier.notify_new_concerts(smtp_config(), [concert()]) is False
+    assert "smtp down" in capsys.readouterr().out  # failure is logged, not silent
