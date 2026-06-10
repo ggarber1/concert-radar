@@ -38,3 +38,28 @@ def test_get_config_missing_required_raises(monkeypatch):
 
     with pytest.raises(KeyError):
         config_module.get_config()
+
+
+def test_get_config_smtp_defaults(monkeypatch):
+    for k, v in BASE_ENV.items():
+        monkeypatch.setenv(k, v)
+    for k in ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "EMAIL_FROM", "EMAIL_TO", "SMTP_PORT"]:
+        monkeypatch.delenv(k, raising=False)
+
+    cfg = config_module.get_config()
+
+    assert cfg.smtp_host == ""
+    assert cfg.smtp_port == 587
+    assert config_module.smtp_configured(cfg) is False
+
+
+def test_smtp_configured_true_when_all_present(monkeypatch):
+    for k, v in BASE_ENV.items():
+        monkeypatch.setenv(k, v)
+    for k, v in {"SMTP_HOST": "smtp.x", "SMTP_USER": "u@x", "SMTP_PASSWORD": "p",
+                 "EMAIL_FROM": "u@x", "EMAIL_TO": "me@x"}.items():
+        monkeypatch.setenv(k, v)
+
+    cfg = config_module.get_config()
+
+    assert config_module.smtp_configured(cfg) is True
