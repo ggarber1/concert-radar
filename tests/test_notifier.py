@@ -1,4 +1,5 @@
 import notifier
+from config import Config
 from models import Concert
 
 
@@ -39,3 +40,50 @@ def test_build_digest_blocks_non_http_scheme():
     _, body = notifier.build_digest([concert(url="javascript:alert(1)")])
     assert "<a" not in body            # non-http scheme -> no anchor rendered
     assert "javascript:alert(1)" not in body
+
+
+def smtp_config():
+    return Config(
+        spotify_client_id="x", spotify_client_secret="x", spotify_refresh_token="x",
+        ticketmaster_api_key="x", home_latlong="0,0", radius_miles=50, db_path=":memory:",
+        smtp_host="smtp.x", smtp_port=587, smtp_user="user@x", smtp_password="pw",
+        email_from="user@x", email_to="me@x",
+    )
+
+
+class FakeSMTP:
+    instances = []
+
+    def __init__(self, host, port, timeout=None):
+        self.host = host
+        self.port = port
+        self.calls = []
+        FakeSMTP.instances.append(self)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def starttls(self):
+        self.calls.append("starttls")
+
+    def login(self, user, password):
+        self.calls.append(("login", user, password))
+
+    def send_message(self, msg):
+        self.calls.append(("send", msg["Subject"], msg["From"], msg["To"]))
+
+
+def test_send_email_uses_smtp_starttls_login_send(monkeypatch):
+    FakeSMTP.instances = []
+    monkeypatch.setattr(notifier.smtplib, "SMTP", FakeSMTP)
+
+    notifier.send_email(smtp_config(), "Subj", "<p>hi</p>")
+
+    s = FakeSMTP.instances[0]
+    assert (s.host, s.port) == ("smtp.x", 587)
+    assert "starttls" in s.calls
+    assert ("login", "user@x", "pw") in s.calls
+    assert ("send", "Subj", "user@x", "me@x") in s.calls

@@ -1,6 +1,9 @@
 import html as html_lib
+import smtplib
+from email.message import EmailMessage
 from typing import List, Tuple
 
+from config import Config
 from models import Concert
 
 
@@ -29,3 +32,17 @@ def build_digest(concerts: List[Concert]) -> Tuple[str, str]:
         + "\n</ul>"
     )
     return subject, body
+
+
+def send_email(config: Config, subject: str, html: str) -> None:
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = config.email_from
+    msg["To"] = config.email_to
+    msg.set_content("New concerts near you — view this email in an HTML-capable client.")
+    msg.add_alternative(html, subtype="html")
+
+    with smtplib.SMTP(config.smtp_host, config.smtp_port, timeout=30) as smtp:
+        smtp.starttls()
+        smtp.login(config.smtp_user, config.smtp_password)
+        smtp.send_message(msg)
