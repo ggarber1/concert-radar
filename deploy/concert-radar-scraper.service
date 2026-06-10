@@ -5,5 +5,6 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=/home/pi/concert-radar
-ExecStart=/home/pi/concert-radar/.venv/bin/python scraper.py
+User=peepee
+WorkingDirectory=/home/peepee/concert-radar
+ExecStart=/home/peepee/concert-radar/.venv/bin/python scraper.py
