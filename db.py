@@ -161,3 +161,8 @@ def toggle_favorite(conn: sqlite3.Connection, event_id: str) -> bool:
 def favorite_event_ids(conn: sqlite3.Connection) -> Set[str]:
     rows = conn.execute("SELECT event_id FROM favorites").fetchall()
     return {r["event_id"] for r in rows}
+
+
+def all_event_ids(conn: sqlite3.Connection) -> Set[str]:
+    rows = conn.execute("SELECT event_id FROM concerts").fetchall()
+    return {r["event_id"] for r in rows}

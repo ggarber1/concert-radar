@@ -24,6 +24,27 @@ Get credentials:
 - **Ticketmaster:** get a Discovery API key at developer.ticketmaster.com.
 - **Location:** set `HOME_LATLONG` (e.g. `39.7392,-104.9903`) and `RADIUS_MILES`.
 
+## Email notifications (optional)
+
+After each scrape, Concert Radar can email you an HTML digest of concerts that
+are newly listed since the last run. It's off until you fill in the `SMTP_*` /
+`EMAIL_*` values in `.env`.
+
+You need an **app password** (a dedicated password your email provider generates
+for scripts when 2-factor auth is on — not your normal password):
+
+- **Gmail:** enable 2-Step Verification, then create one at
+  https://myaccount.google.com/apppasswords. Use `SMTP_HOST=smtp.gmail.com`,
+  `SMTP_PORT=587`, `SMTP_USER`/`EMAIL_FROM` = your address, `SMTP_PASSWORD` = the
+  16-char app password, `EMAIL_TO` = where digests go.
+- **Outlook.com:** enable two-step verification at account.microsoft.com, create
+  an app password under Advanced security options, and use
+  `SMTP_HOST=smtp-mail.outlook.com`, `SMTP_PORT=587`.
+
+If any of `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`, `EMAIL_TO` is
+blank, notifications are silently disabled. The first scrape on a brand-new
+`data.db` does not email (so you aren't blasted with your whole backlog).
+
 ## Run once (sanity check)
 
 ```bash

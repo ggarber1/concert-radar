@@ -126,3 +126,47 @@ def test_run_dedupes_artist_in_both_sources(tmp_path, monkeypatch):
                 ran_at="2026-05-31T12:00:00", sleep=lambda s: None)
 
     assert db.get_last_run(conn)["artist_count"] == 1  # same artist from both sources -> one query
+
+
+def test_run_notifies_only_new_events(tmp_path, monkeypatch):
+    conn = db.connect(str(tmp_path / "t.db"))
+    db.init_db(conn)
+    # pre-existing concert: table non-empty (passes first-run guard) and "known" already seen
+    db.upsert_concert(conn, Concert("known", "Phoebe Bridgers", "V", "C",
+                                    "2099-01-01", "https://x", None, None))
+
+    monkeypatch.setattr(scraper.spotify_client, "get_access_token", lambda *a: "tok")
+    monkeypatch.setattr(scraper.spotify_client, "liked_tracks",
+                        lambda tok: [LikedSong("t1", "S", "u", ["Phoebe Bridgers"])])
+    monkeypatch.setattr(scraper.spotify_client, "followed_artists", lambda tok: set())
+    monkeypatch.setattr(scraper.ticketmaster_client, "search_events",
+                        lambda name, latlong, radius, key, **kw: [
+                            raw("known", "Phoebe Bridgers"), raw("fresh", "Phoebe Bridgers")])
+    captured = []
+    monkeypatch.setattr(scraper.notifier, "notify_new_concerts",
+                        lambda config, concerts: captured.append([c.event_id for c in concerts]))
+
+    scraper.run(conn, fake_config(str(tmp_path / "t.db")),
+                ran_at="2026-05-31T12:00:00", sleep=lambda s: None)
+
+    assert captured == [["fresh"]]  # only the brand-new event, not the known one
+
+
+def test_run_skips_notify_on_first_run(tmp_path, monkeypatch):
+    conn = db.connect(str(tmp_path / "t.db"))
+    db.init_db(conn)  # empty concerts table -> first run
+
+    monkeypatch.setattr(scraper.spotify_client, "get_access_token", lambda *a: "tok")
+    monkeypatch.setattr(scraper.spotify_client, "liked_tracks",
+                        lambda tok: [LikedSong("t1", "S", "u", ["Phoebe Bridgers"])])
+    monkeypatch.setattr(scraper.spotify_client, "followed_artists", lambda tok: set())
+    monkeypatch.setattr(scraper.ticketmaster_client, "search_events",
+                        lambda name, latlong, radius, key, **kw: [raw("fresh", "Phoebe Bridgers")])
+    called = []
+    monkeypatch.setattr(scraper.notifier, "notify_new_concerts",
+                        lambda config, concerts: called.append(concerts))
+
+    scraper.run(conn, fake_config(str(tmp_path / "t.db")),
+                ran_at="2026-05-31T12:00:00", sleep=lambda s: None)
+
+    assert called == []  # empty DB at start -> no notification

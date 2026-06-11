@@ -4,6 +4,7 @@ from typing import Callable
 
 import db
 import matcher
+import notifier
 import spotify_client
 import ticketmaster_client
 from config import Config, get_config
@@ -21,6 +22,9 @@ def run(conn, config: Config, ran_at: str, sleep: Callable[[float], None] = time
     artist_names |= spotify_client.followed_artists(token)
     artists = spotify_client.dedupe_artist_names(artist_names)
 
+    pre_existing = db.all_event_ids(conn)
+    new_by_id = {}
+
     concert_count = 0
     error_count = 0
     for artist in artists:
@@ -31,6 +35,8 @@ def run(conn, config: Config, ran_at: str, sleep: Callable[[float], None] = time
             for concert in matcher.filter_by_artist(artist.name, raw_events):
                 db.upsert_concert(conn, concert)
                 concert_count += 1
+                if concert.event_id not in pre_existing and concert.event_id not in new_by_id:
+                    new_by_id[concert.event_id] = concert
         except Exception as exc:  # isolate per-artist failure
             error_count += 1
             print(f"[scraper] error for artist {artist.name!r}: {exc}")
@@ -43,6 +49,9 @@ def run(conn, config: Config, ran_at: str, sleep: Callable[[float], None] = time
         concert_count=concert_count,
         error_count=error_count,
     )
+
+    if pre_existing and new_by_id:  # skip notification on first run (empty DB)
+        notifier.notify_new_concerts(config, list(new_by_id.values()))
 
 
 def main() -> None:

@@ -149,3 +149,12 @@ def test_replace_liked_songs_empty_clears_table(tmp_path):
     db.replace_liked_songs(conn, [LikedSong("t1", "X", "u", ["A"])])
     db.replace_liked_songs(conn, [])
     assert db.liked_songs_by_artist(conn) == {}
+
+
+def test_all_event_ids(tmp_path):
+    conn = db.connect(str(tmp_path / "t.db"))
+    db.init_db(conn)
+    db.upsert_concert(conn, make_concert(event_id="a"))
+    db.upsert_concert(conn, make_concert(event_id="b"))
+
+    assert db.all_event_ids(conn) == {"a", "b"}
